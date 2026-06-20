@@ -1,0 +1,45 @@
+plugins {
+    id 'net.neoforged.moddev' version "${moddev_version}" apply false
+}
+
+def nativeAccessJvmArgs = ['--enable-native-access=ALL-UNNAMED']
+
+allprojects {
+    gradle.projectsEvaluated {
+        tasks.withType(JavaCompile).tap {
+            configureEach {
+                options.deprecation = true
+                options.compilerArgs << "-Xmaxerrs" << "1000" << "-Xlint:deprecation" << "-Xlint:unchecked"
+            }
+        }
+
+        tasks.configureEach { task ->
+            if (task instanceof JavaForkOptions) {
+                nativeAccessJvmArgs.each { nativeAccessJvmArg ->
+                    if (!task.jvmArgs.contains(nativeAccessJvmArg)) {
+                        task.jvmArgs(nativeAccessJvmArg)
+                    }
+                }
+            }
+        }
+    }
+}
+
+def getAppVersion = { ->
+    try {
+        def tag = providers.exec {
+            commandLine 'git', 'tag', '--points-at', 'HEAD'
+        }.standardOutput.asText.get().trim()
+        if (tag.isEmpty()) {
+            return rootProject.minecraft_version + "-SNAPSHOT"
+        }
+        return tag
+    } catch (Exception e) {
+        println "Warning: ${e.message}, is git installed?"
+        return rootProject.minecraft_version + "-DEV"
+    }
+} as Object
+
+allprojects {
+    version = getAppVersion()
+}
